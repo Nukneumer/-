@@ -1,0 +1,112 @@
+from tkinter import *
+import random
+
+# Размер окна и сегмента змейки
+WIDTH = 600
+HEIGHT = 400
+SEG_SIZE = 20
+IN_GAME = True
+
+class Segment(object):
+    """Сегмент змейки"""
+    def __init__(self, x, y):
+        self.instance = c.create_rectangle(x, y, x+SEG_SIZE, y+SEG_SIZE, fill="green")
+
+class Snake(object):
+    """Змейка"""
+    def __init__(self, segments):
+        self.segments = segments
+        self.mapping = {"Up": (0, -SEG_SIZE), "Down": (0, SEG_SIZE),
+                        "Left": (-SEG_SIZE, 0), "Right": (SEG_SIZE, 0)}
+        self.vector = self.mapping["Right"]
+        self.squares = []
+
+    def move(self):
+        # Создаем новую голову змейки на месте, куда движется голова
+        x, y, x2, y2 = c.coords(self.segments[-1].instance)
+        dx, dy = self.vector
+        new_pos = x + dx, y + dy, x2 + dx, y2 + dy
+
+        # Перемещаем хвостовые сегменты
+        for i in range(len(self.segments)-1):
+            c.coords(self.segments[i].instance, c.coords(self.segments[i+1].instance))
+
+        # Перемещаем голову
+        c.coords(self.segments[-1].instance, new_pos)
+
+    def add_segment(self):
+        # Добавляем новый сегмент в хвост змейки
+        last_seg = c.coords(self.segments[0].instance)
+        x, y = last_seg[0], last_seg[1]
+        segment = Segment(x, y)
+        self.segments.insert(0, segment)
+
+    def change_direction(self, direction):
+        
+        # Изменяем направление движения змейки
+        if (direction == "Left" and self.vector != self.mapping["Right"]) or \
+           (direction == "Right" and self.vector != self.mapping["Left"]) or \
+           (direction == "Up" and self.vector != self.mapping["Down"]) or \
+           (direction == "Down" and self.vector != self.mapping["Up"]):
+            self.vector = self.mapping[direction]
+
+def create_block():
+    # Создаем новое яблоко в случайной позиции
+    global BLOCK
+    posx = SEG_SIZE * random.randint(0, (WIDTH-SEG_SIZE)//SEG_SIZE)
+    posy = SEG_SIZE * random.randint(0, (HEIGHT-SEG_SIZE)//SEG_SIZE)
+    BLOCK = c.create_oval(posx, posy, posx+SEG_SIZE, posy+SEG_SIZE, fill="red")
+
+def main():
+    global IN_GAME
+    if IN_GAME:
+        s.move()
+        head_coords = c.coords(s.segments[-1].instance)
+        x1, y1, x2, y2 = head_coords
+
+        # Проверяем столкновение со стенами
+        if x1 < 0 or x2 > WIDTH or y1 < 0 or y2 > HEIGHT:
+            IN_GAME = False
+
+        # Проверяем столкновение с яблоком
+        elif head_coords == c.coords(BLOCK):
+            s.add_segment()
+            c.delete(BLOCK)
+            create_block()
+
+        # Проверяем столкновение с самим собой
+        else:
+            for index in range(len(s.segments)-1):
+                if c.coords(s.segments[index].instance) == head_coords:
+                    IN_GAME = False
+
+        root.after(100, main)
+    else:
+        c.create_text(WIDTH/2, HEIGHT/2,
+                      text="GAME OVER!",
+                      font="Arial 20",
+                      fill="red")
+
+def change_direction(event):
+    s.change_direction(event.keysym)
+
+# Создаем окно
+root = Tk()
+root.title("Змейка")
+
+# Игровое поле
+c = Canvas(root, width=WIDTH, height=HEIGHT, bg="black")
+c.grid()
+c.focus_set()
+c.bind("<KeyPress>", change_direction)
+
+# Создаем змейку из 3 сегментов
+segments = [Segment(SEG_SIZE*i, 0) for i in range(3)]
+s = Snake(segments)
+
+# Создаем первое яблоко
+create_block()
+
+# Запускаем игру
+main()
+root.mainloop()
